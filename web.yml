@@ -11,6 +11,31 @@
           - nginx
         state: present
 
+    - name: Create the web root
+      ansible.builtin.file:
+        path: "{{ web_root }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Deploy the page
+      ansible.builtin.template:
+        src: index.html.j2
+        dest: "{{ web_root }}/index.html"
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Deploy the nginx configuration
+      ansible.builtin.template:
+        src: lab.conf.j2
+        dest: /etc/nginx/conf.d/lab.conf
+        owner: root
+        group: root
+        mode: "0644"
+      notify: Reload nginx
+
     - name: Start services now and at boot
       ansible.builtin.service:
         name: "{{ item }}"
@@ -26,3 +51,9 @@
         state: enabled
         permanent: true
         immediate: true
+
+  handlers:
+    - name: Reload nginx
+      ansible.builtin.service:
+        name: nginx
+        state: reloaded

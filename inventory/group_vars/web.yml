@@ -1,0 +1,4 @@
+---
+web_root: /var/www/lab
+web_message: Managed by Ansible
+nginx_max_body_size: 1m
