@@ -1,0 +1,9 @@
+---
+patching_security_only: false
+patching_services:
+  - sshd
+  - firewalld
+  - auditd
+  - chronyd
+  - nginx
+patching_url: "http://{{ inventory_hostname }}/"

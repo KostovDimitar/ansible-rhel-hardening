@@ -1,0 +1,38 @@
+---
+- name: Healthy before the update
+  ansible.builtin.import_tasks: health.yml
+
+- name: Install the tool that knows when a reboot is needed
+  ansible.builtin.dnf:
+    name: yum-utils
+    state: present
+
+# Runs in the background on the server, so a lost connection cannot stop it halfway.
+# Check mode does not support this, so there it runs in the normal way.
+- name: Install the updates
+  ansible.builtin.dnf:
+    name: "*"
+    state: latest
+    update_cache: true
+    security: "{{ patching_security_only }}"
+  register: patching_updates
+  async: "{{ ansible_check_mode | ternary(0, 3600) }}"
+  poll: 15
+
+- name: Ask if the server needs a reboot
+  ansible.builtin.command: needs-restarting -r
+  register: patching_reboot
+  changed_when: false
+  failed_when: patching_reboot.rc not in [0, 1]
+
+- name: Reboot only if it is needed
+  ansible.builtin.reboot:
+    reboot_timeout: 600
+  when: patching_reboot.rc == 1
+
+- name: Healthy after the update
+  ansible.builtin.import_tasks: health.yml
+
+- name: Show how many packages were updated
+  ansible.builtin.debug:
+    msg: "{{ patching_updates.results | select('match', 'Installed') | length }} packages"

@@ -1,0 +1,21 @@
+---
+- name: Check that every service is running
+  ansible.builtin.command: "systemctl is-active {{ item }}"
+  loop: "{{ patching_services }}"
+  register: patching_service
+  until: patching_service.rc == 0
+  retries: 10
+  delay: 3
+  changed_when: false
+  check_mode: false
+
+- name: Check that the site answers
+  ansible.builtin.uri:
+    url: "{{ patching_url }}"
+  register: patching_site
+  until: patching_site.status == 200
+  retries: 10
+  delay: 3
+  delegate_to: localhost
+  become: false
+  check_mode: false

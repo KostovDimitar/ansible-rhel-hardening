@@ -1,0 +1,8 @@
+---
+- name: Patch servers one at a time
+  hosts: web
+  become: true
+  serial: 1
+
+  roles:
+    - patching
