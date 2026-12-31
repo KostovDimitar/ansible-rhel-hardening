@@ -1,36 +1,36 @@
-# Лаборатория: Rocky Linux 9 и Ansible
+# Lab: Rocky Linux 9 and Ansible
 
-Три виртуални машини на един компютър. От `ctrl` Ansible управлява `node1` и `node2`, върху които се упражняват hardening и patching за RHEL среда.
+Three virtual machines on a single computer. Ansible on `ctrl` manages `node1` and `node2`, which are used to practice hardening and patching for a RHEL environment.
 
-## 1. Схема
+## 1. Layout
 
 ```
           Windows (VS Code, SSH)  192.168.56.1
                           |
-  ====== Host-only мрежа 192.168.56.0/24 (enp0s8) ======
+  ===== Host-only network 192.168.56.0/24 (enp0s8) =====
         |                 |                 |
     ctrl .10          node1 .11         node2 .12
         |                 |                 |
        NAT               NAT               NAT       (enp0s3)
         |                 |                 |
-  ====================== интернет ======================
+  ====================== internet ======================
 ```
 
-| Машина | IP на `enp0s8` | Роля | RAM / CPU / диск |
+| Machine | IP on `enp0s8` | Role | RAM / CPU / disk |
 |---|---|---|---|
 | `ctrl` | 192.168.56.10 | Ansible control node | 2 GB / 2 / 20 GB |
-| `node1` | 192.168.56.11 | управлявана | 2 GB / 2 / 20 GB |
-| `node2` | 192.168.56.12 | управлявана | 2 GB / 2 / 20 GB |
+| `node1` | 192.168.56.11 | managed node | 2 GB / 2 / 20 GB |
+| `node2` | 192.168.56.12 | managed node | 2 GB / 2 / 20 GB |
 
-**Защо два мрежови адаптера.** NAT дава изход към интернет за пакетите, но е отделен за всяка машина и през него те не се виждат една друга. Host-only е обща мрежа със статични адреси, по която минават SSH и Ansible. Същата логика има отделната management мрежа в production.
+**Why two network adapters:** NAT gives internet access for packages, but it is separate for each machine, so the machines cannot see each other through it. Host-only is a shared network with static addresses that carries SSH and Ansible traffic. A dedicated management network in production follows the same logic.
 
-**Защо Rocky Linux.** Съвместим е с RHEL 9: същите команди и пакети, без лиценз.
+**Why Rocky Linux:** it is compatible with RHEL 9, with the same commands and packages and no subscription.
 
-## 2. Подготовка на Windows
+## 2. Preparing Windows
 
-1. VirtualBox 7.2, превключен на Expert (File → Preferences). В Basic вторият мрежов адаптер е скрит.
-2. Host-only мрежа: File → Tools → Network → Host-only Networks, адаптер `VirtualBox Host-Only Ethernet Adapter` с адрес `192.168.56.1/24`.
-3. `Rocky-9.9-x86_64-minimal.iso`, проверен срещу публикувания хеш:
+1. VirtualBox 7.2, switched to Expert (File → Preferences). Basic mode hides the second network adapter.
+2. Host-only network: File → Tools → Network → Host-only Networks, adapter `VirtualBox Host-Only Ethernet Adapter` with address `192.168.56.1/24`.
+3. `Rocky-9.9-x86_64-minimal.iso`, verified against the published checksum:
 
 ```
 certutil -hashfile Rocky-9.9-x86_64-minimal.iso SHA256
@@ -41,40 +41,40 @@ curl.exe -sL https://download.rockylinux.org/pub/rocky/9/isos/x86_64/Rocky-9.9-x
 56772c6c07464ea8e55b64cb5ec2448d16e1b4673b8041678dacfd540131401c
 ```
 
-**Защо проверка на хеша.** Показва, че файлът е свален без повреда и съвпада с публикувания от Rocky.
+**Why verify the checksum:** it shows that the file was downloaded without damage and matches the one published by Rocky.
 
-**Защо minimal.** По-малко пакети значи по-малко за обновяване и по-малко за атакуване. PCI DSS 2.2.4 иска същото: да работят само нужните услуги.
+**Why minimal:** fewer packages mean less to patch and less to attack. PCI DSS 2.2.4 asks for the same thing: only necessary services enabled.
 
-## 3. Машината `ctrl`
+## 3. The `ctrl` machine
 
-### Настройки във VirtualBox
+### VirtualBox settings
 
-| Поле | Стойност |
+| Field | Value |
 |---|---|
 | OS / Distribution / Version | Linux / Red Hat / Red Hat 9.x (64-bit) |
-| Proceed with Unattended Installation | изключено |
+| Proceed with Unattended Installation | off |
 | Base Memory / Number of CPUs | 2048 MB / 2 |
-| Диск | 20 GB, динамичен |
+| Disk | 20 GB, dynamically allocated |
 | Adapter 1 | NAT |
 | Adapter 2 | Host-only Adapter |
 
-### Инсталация
+### Installation
 
-| Екран | Избор |
+| Screen | Choice |
 |---|---|
-| Език / часова зона | English (United States) / Europe/Sofia |
+| Language / time zone | English (United States) / Europe/Sofia |
 | Installation Destination | Automatic |
-| KDUMP | изключен, за да пести RAM |
-| Security Profile | без профил, hardening-ът се прави с Ansible |
-| Root Password | зададена, без root вход през SSH |
-| User Creation | `ansible`, администратор, с парола |
-| `enp0s3` | ON, адрес от NAT |
-| `enp0s8` | ON, Manual, `192.168.56.10/24`, без gateway |
+| KDUMP | disabled to save RAM |
+| Security Profile | none, hardening is done with Ansible |
+| Root Password | set, no root password login over SSH |
+| User Creation | `ansible`, administrator, with a password |
+| `enp0s3` | ON, address from NAT |
+| `enp0s8` | ON, Manual, `192.168.56.10/24`, no gateway |
 | Host Name | `ctrl` |
 
-**Защо root има парола.** За вход от конзолата на VirtualBox, ако hardening-ът заключи SSH.
+**Why root has a password:** to log in from the VirtualBox console if hardening locks SSH.
 
-### След инсталацията
+### After the installation
 
 ```
 ssh ansible@192.168.56.10
@@ -86,15 +86,15 @@ ip -br addr
 sudo dnf install -y tar
 ```
 
-**Защо `tar`.** Липсва в minimal, а разширението Remote - SSH на VS Code има нужда от него.
+**Why `tar`:** the minimal installation does not include it, and the VS Code Remote - SSH extension needs it.
 
-## 4. Клониране на `node1` и `node2`
+## 4. Cloning to `node1` and `node2`
 
-При изключен `ctrl`: десен бутон → Clone..., Full Clone, Generate new MAC addresses for all network adapters.
+With `ctrl` powered off: right-click → Clone..., Full Clone, Generate new MAC addresses for all network adapters.
 
-Клонингът тръгва с името и адреса на `ctrl`. Затова `ctrl` остава изключен, клонингите се пускат един по един и всеки се настройва през `ssh ansible@192.168.56.10`.
+A clone boots with the name and address of `ctrl`. For this reason `ctrl` stays off, the clones are started one at a time, and each one is configured over `ssh ansible@192.168.56.10`.
 
-За `node1`:
+For `node1`:
 
 ```
 sudo hostnamectl set-hostname node1 && \
@@ -104,7 +104,7 @@ sudo rm -f /etc/ssh/ssh_host_* && \
 sudo reboot
 ```
 
-За `node2`:
+For `node2`:
 
 ```
 sudo hostnamectl set-hostname node2 && \
@@ -114,14 +114,14 @@ sudo rm -f /etc/ssh/ssh_host_* && \
 sudo reboot
 ```
 
-| Команда | Защо |
+| Command | Why |
 |---|---|
-| `hostnamectl set-hostname` | По името машините се различават в промпта и в логовете |
-| `nmcli con mod` | Два еднакви адреса в една мрежа си пречат |
-| `truncate ... machine-id` | При празен файл systemd създава нов идентификатор при следващия boot |
-| `rm ... ssh_host_*` | С host ключа сървърът доказва кой е. При boot се генерират нови, иначе трите машини щяха да имат един и същ |
+| `hostnamectl set-hostname` | The name tells the machines apart in the prompt and in the logs |
+| `nmcli con mod` | Two identical addresses on one network conflict |
+| `truncate ... machine-id` | When the file is empty, systemd creates a new ID at the next boot |
+| `rm ... ssh_host_*` | A server proves its identity with its host key. New keys are generated at boot, otherwise all three machines would share the same one |
 
-Проверка, че са различни:
+Check that they are different:
 
 ```
 ssh ansible@192.168.56.10 "hostname; cat /etc/machine-id"
@@ -129,20 +129,20 @@ ssh ansible@192.168.56.11 "hostname; cat /etc/machine-id"
 ssh ansible@192.168.56.12 "hostname; cat /etc/machine-id"
 ```
 
-В production същото се прави с `virt-sysprep` или `cloud-init`.
+In production the same is done with `virt-sysprep` or `cloud-init`.
 
-## 5. SSH ключове и sudo
+## 5. SSH keys and sudo
 
-На `ctrl`, имената на машините:
+On `ctrl`, the machine names:
 
 ```
 printf '192.168.56.10 ctrl\n192.168.56.11 node1\n192.168.56.12 node2\n' | sudo tee -a /etc/hosts
 getent hosts node1 node2
 ```
 
-**Защо.** В лабораторията няма DNS, а така се пише `node1` вместо IP.
+**Why:** the lab has no DNS, and this allows using `node1` instead of an IP address.
 
-На `ctrl`, ключът на потребителя `ansible`:
+On `ctrl`, the key of the `ansible` user:
 
 ```
 ssh-keygen -t ed25519 -f ~/.ssh/id_ed25519 -N "" -C ansible@ctrl
@@ -150,9 +150,9 @@ ssh-copy-id node1
 ssh-copy-id node2
 ```
 
-**Защо.** Ansible влиза през обикновен SSH. Частният ключ остава на `ctrl`, публичният отива в `~/.ssh/authorized_keys` на node-овете и паролата вече не е нужна. Така по-късно входът с парола може да се забрани изцяло.
+**Why:** Ansible connects over plain SSH. The private key stays on `ctrl`, the public key goes into `~/.ssh/authorized_keys` on the nodes, and the password is no longer needed. Password login can later be disabled completely.
 
-На `node1` и на `node2`, sudo без парола:
+On `node1` and on `node2`, passwordless sudo:
 
 ```
 echo 'ansible ALL=(ALL) NOPASSWD: ALL' | sudo tee /etc/sudoers.d/ansible
@@ -160,36 +160,36 @@ sudo chmod 0440 /etc/sudoers.d/ansible
 sudo visudo -cf /etc/sudoers.d/ansible
 ```
 
-**Защо.** Ansible влиза като `ansible`, но за пакети и конфигурация му трябва root. `visudo -cf` хваща грешка във файла, преди тя да счупи sudo.
+**Why:** Ansible logs in as `ansible`, but it needs root for packages and configuration. `visudo -cf` checks the file for syntax errors.
 
 ## 6. Ansible
 
-Само на `ctrl`:
+Only on `ctrl`:
 
 ```
 sudo dnf install -y ansible-core
 ansible --version
 ```
 
-**Защо само там.** Ansible е без агент. На node-овете им стигат SSH и Python.
+**Why only there:** Ansible is agentless. The nodes only need SSH and Python.
 
-Проверка:
+Check:
 
 ```
 ansible all -i node1,node2, -m ping
 ansible all -i node1,node2, -b -a "whoami"
 ```
 
-| Команда | Очакван резултат | Какво доказва |
+| Command | Expected result | What it proves |
 |---|---|---|
-| `-m ping` | `"ping": "pong"` | Влиза по SSH с ключа и Python работи. Не е ICMP ping |
-| `-b -a "whoami"` | `root` | Става root през sudo |
+| `-m ping` | `"ping": "pong"` | Ansible logs in with the SSH key and Python works. This is not an ICMP ping |
+| `-b -a "whoami"` | `root` | Ansible becomes root through sudo |
 
-`-i node1,node2,` е временен inventory. Запетаята накрая казва, че това са имена, а не файл.
+`-i node1,node2,` is a temporary inventory. The trailing comma means that these are host names, not a file.
 
-## 7. Snapshot `clean`
+## 7. The `clean` snapshot
 
-Изключване от `ctrl`:
+Power off from `ctrl`:
 
 ```
 ssh node1 sudo poweroff
@@ -197,19 +197,18 @@ ssh node2 sudo poweroff
 sudo poweroff
 ```
 
-После за всяка машина: раздел Snapshots → Take... → име `clean`.
+Then for each machine: Snapshots tab → Take... → name `clean`.
 
-**Защо.** Ако hardening-ът заключи машина, връщането отнема секунди. Всяко демо може да започне от чиста система.
+**Why:** if hardening locks a machine, restoring it takes seconds. Every demo can start from a clean system.
 
-**Връщане:** изключи машината → Snapshots → избери `clean` → Restore...
+**Restoring:** power off the machine → Snapshots → select `clean` → Restore...
 
-> **Внимание:** връщаме само `node1` и `node2`. Проектът живее на `ctrl` и връщането му към `clean` трие всичко, което не е качено в GitHub.
+> **Warning:** restore only `node1` and `node2`. The project lives on `ctrl`, and restoring it to `clean` deletes everything that has not been pushed to GitHub.
 
+## 8. Deliberately left for later
 
-## 8. Нарочно оставено за по-късно
-
-| Какво | Защо |
+| What | Why |
 |---|---|
-| На node-овете не е пускан `dnf update` | За да има role `patching` какво да обновява |
-| sudo е с `NOPASSWD` | Временно. CIS препоръчва sudo да иска парола, затова тя ще отиде в Ansible Vault |
-| SSH, firewall и пароли са с настройките по подразбиране | За да покаже Lynis разликата преди и след hardening-а |
+| `dnf update` has not been run on the nodes | So that the `patching` role has something to update |
+| sudo uses `NOPASSWD` | Temporary. CIS recommends that sudo asks for a password, so the password will be stored in Ansible Vault |
+| SSH, firewall and password settings are the defaults | So that Lynis can show the difference before and after hardening |
