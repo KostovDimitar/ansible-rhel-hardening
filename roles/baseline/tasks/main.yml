@@ -1,0 +1,4 @@
+---
+- name: SSH
+  ansible.builtin.import_tasks: ssh.yml
+  tags: ssh

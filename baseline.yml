@@ -1,0 +1,7 @@
+---
+- name: Apply the security baseline
+  hosts: web
+  become: true
+
+  roles:
+    - baseline

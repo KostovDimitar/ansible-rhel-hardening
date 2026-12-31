@@ -1,0 +1,10 @@
+---
+baseline_banner: |
+  WARNING: This is a private system. Authorized access only.
+  All activity is monitored and logged.
+  Unauthorized access is prohibited and may be prosecuted by law.
+
+baseline_ssh_allow_users:
+  - ansible
+baseline_ssh_max_auth_tries: 3
+baseline_ssh_max_sessions: 2
