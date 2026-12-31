@@ -1,0 +1,73 @@
+---
+- name: Set password age and umask for new users
+  ansible.builtin.lineinfile:
+    path: /etc/login.defs
+    regexp: '^\s*{{ item.key }}\s'
+    line: "{{ item.key }} {{ item.value }}"
+  loop: "{{ baseline_login_defs | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+
+- name: Read the active PAM profile
+  ansible.builtin.command: authselect current --raw
+  register: baseline_authselect
+  changed_when: false
+  failed_when: baseline_authselect.rc not in [0, 2]
+  check_mode: false
+
+- name: Let authselect manage PAM with lockout and password history
+  ansible.builtin.command: "authselect select {{ baseline_pam_profile }} --force"
+  when: baseline_authselect.stdout | trim != baseline_pam_profile
+
+- name: Configure password quality, history and lockout
+  ansible.builtin.copy:
+    dest: "/etc/security/{{ item.file }}"
+    content: "{{ item.content }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - file: pwquality.conf
+      content: |
+        # Managed by Ansible. Manual changes will be overwritten.
+        minlen = {{ baseline_password_min_length }}
+        minclass = 4
+        maxrepeat = 3
+        dictcheck = 1
+        enforce_for_root
+    - file: pwhistory.conf
+      content: |
+        # Managed by Ansible. Manual changes will be overwritten.
+        remember = {{ baseline_password_history }}
+        enforce_for_root
+    - file: faillock.conf
+      content: |
+        # Managed by Ansible. Manual changes will be overwritten.
+        deny = {{ baseline_lockout_attempts }}
+        unlock_time = {{ baseline_lockout_seconds }}
+        even_deny_root
+        root_unlock_time = 60
+  loop_control:
+    label: "{{ item.file }}"
+
+- name: Close idle shells
+  ansible.builtin.copy:
+    dest: /etc/profile.d/baseline-timeout.sh
+    content: |
+      # Managed by Ansible. Manual changes will be overwritten.
+      readonly TMOUT={{ baseline_idle_seconds }}
+      export TMOUT
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Run sudo commands in their own terminal
+  ansible.builtin.copy:
+    dest: /etc/sudoers.d/00-baseline
+    content: |
+      # Managed by Ansible. Manual changes will be overwritten.
+      Defaults use_pty
+    owner: root
+    group: root
+    mode: "0440"
+    validate: /usr/sbin/visudo -cf %s

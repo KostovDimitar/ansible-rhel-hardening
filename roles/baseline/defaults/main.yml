@@ -8,3 +8,15 @@ baseline_ssh_allow_users:
   - ansible
 baseline_ssh_max_auth_tries: 3
 baseline_ssh_max_sessions: 2
+
+baseline_login_defs:
+  PASS_MAX_DAYS: "90"
+  PASS_MIN_DAYS: "1"
+  PASS_WARN_AGE: "7"
+  UMASK: "027"
+baseline_password_min_length: 14
+baseline_password_history: 24
+baseline_lockout_attempts: 5
+baseline_lockout_seconds: 1800
+baseline_idle_seconds: 900
+baseline_pam_profile: minimal with-faillock with-pwhistory without-nullok
