@@ -1,0 +1,8 @@
+# Passwords and keys
+.vault_pass
+*.pem
+*.key
+id_*
+
+# Temporary Ansible files
+*.retry
