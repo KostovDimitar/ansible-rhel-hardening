@@ -1,0 +1,87 @@
+---
+- name: Remove programs that send passwords in clear text
+  ansible.builtin.dnf:
+    name: "{{ baseline_removed_packages }}"
+    state: absent
+
+- name: Disable kernel modules that the servers do not need
+  ansible.builtin.copy:
+    dest: /etc/modprobe.d/90-baseline.conf
+    content: |
+      # Managed by Ansible. Manual changes will be overwritten.
+      {% for module in baseline_disabled_modules %}
+      install {{ module }} /bin/false
+      blacklist {{ module }}
+      {% endfor %}
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Set kernel and network parameters
+  ansible.builtin.copy:
+    dest: /etc/sysctl.d/90-baseline.conf
+    content: |
+      # Managed by Ansible. Manual changes will be overwritten.
+      {% for key, value in baseline_sysctl.items() %}
+      {{ key }} = {{ value }}
+      {% endfor %}
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Apply sysctl
+
+- name: Create the folder for the core dump settings
+  ansible.builtin.file:
+    path: /etc/systemd/coredump.conf.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Never write core dumps to disk
+  ansible.builtin.copy:
+    dest: "{{ item.file }}"
+    content: "{{ item.content }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - file: /etc/security/limits.d/90-baseline.conf
+      content: |
+        # Managed by Ansible. Manual changes will be overwritten.
+        * hard core 0
+    - file: /etc/systemd/coredump.conf.d/90-baseline.conf
+      content: |
+        # Managed by Ansible. Manual changes will be overwritten.
+        [Coredump]
+        Storage=none
+        ProcessSizeMax=0
+  loop_control:
+    label: "{{ item.file }}"
+
+- name: Install the Python bindings that the SELinux module needs
+  ansible.builtin.dnf:
+    name: python3-libselinux
+    state: present
+  register: baseline_selinux_bindings
+
+- name: Keep SELinux enforcing
+  ansible.posix.selinux:
+    policy: targeted
+    state: enforcing
+  when: not (ansible_check_mode and baseline_selinux_bindings is changed)
+
+- name: Accept SSH only from the control node
+  ansible.posix.firewalld:
+    rich_rule: 'rule family="ipv4" source address="{{ baseline_ssh_allowed_from }}" service name="ssh" accept'
+    state: enabled
+    permanent: true
+    immediate: true
+
+- name: Close the services that are open by default
+  ansible.posix.firewalld:
+    service: "{{ item }}"
+    state: disabled
+    permanent: true
+    immediate: true
+  loop: "{{ baseline_firewall_closed_services }}"

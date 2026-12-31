@@ -6,3 +6,7 @@
 - name: Accounts and passwords
   ansible.builtin.import_tasks: accounts.yml
   tags: accounts
+
+- name: Kernel, SELinux and firewall
+  ansible.builtin.import_tasks: system.yml
+  tags: system
