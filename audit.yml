@@ -1,0 +1,44 @@
+---
+- name: Audit servers with Lynis
+  hosts: web
+  become: true
+
+  vars:
+    lynis_version: "3.1.7"
+    lynis_sha256: "48d829d0dc2c583a3e838cc09a7190b69a3af844bcb913c7cf9c0226b04b95c5"
+    audit_label: before
+
+  tasks:
+    - name: Download Lynis once, on ctrl
+      ansible.builtin.get_url:
+        url: "https://github.com/CISOfy/lynis/archive/refs/tags/{{ lynis_version }}.tar.gz"
+        dest: "/tmp/lynis-{{ lynis_version }}.tar.gz"
+        checksum: "sha256:{{ lynis_sha256 }}"
+        mode: "0644"
+      delegate_to: localhost
+      run_once: true
+      become: false
+
+    - name: Unpack it on the servers
+      ansible.builtin.unarchive:
+        src: "/tmp/lynis-{{ lynis_version }}.tar.gz"
+        dest: /opt
+        owner: root
+        group: root
+
+    - name: Run the audit
+      ansible.builtin.command:
+        cmd: ./lynis audit system --cronjob
+        chdir: "/opt/lynis-{{ lynis_version }}"
+      changed_when: false
+
+    - name: Fetch the report to ctrl
+      ansible.builtin.fetch:
+        src: /var/log/lynis-report.dat
+        dest: "reports/{{ inventory_hostname }}-{{ audit_label }}.dat"
+        flat: true
+
+    - name: Remove Lynis from the servers
+      ansible.builtin.file:
+        path: "/opt/lynis-{{ lynis_version }}"
+        state: absent

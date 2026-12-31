@@ -6,3 +6,6 @@ id_*
 
 # Temporary Ansible files
 *.retry
+
+# Audit reports list weaknesses, keep them local
+reports/
