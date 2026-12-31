@@ -47,9 +47,13 @@ node2
 [defaults]
 inventory = inventory/hosts.ini
 remote_user = ansible
+
+[ssh_connection]
+ssh_args = -C -o ControlMaster=auto -o ControlPersist=60s -o ServerAliveInterval=5 -o ServerAliveCountMax=3
 ```
 
-**Why:** commands become `ansible web ...` instead of `ansible all -i node1,node2, ...`. Ansible picks up this file only when it is started from the project folder.
+**Why [defaults]:** commands become `ansible web ...` instead of `ansible all -i node1,node2, ...`. Ansible picks up this file only when it is started from the project folder.
+**Why ssh_args:** Ansible keeps SSH connections open and reuses them, so when a server dies it would wait without an error. The last two options check the connection every 5 seconds and the server is reported as `UNREACHABLE` within half a minute. The options before them are the defaults of Ansible.
 
 Check:
 
