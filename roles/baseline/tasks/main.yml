@@ -10,3 +10,7 @@
 - name: Kernel, SELinux and firewall
   ansible.builtin.import_tasks: system.yml
   tags: system
+
+- name: Logs and audit
+  ansible.builtin.import_tasks: logging.yml
+  tags: logging

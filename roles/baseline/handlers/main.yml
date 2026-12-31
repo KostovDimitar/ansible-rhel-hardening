@@ -6,3 +6,11 @@
 
 - name: Apply sysctl
   ansible.builtin.command: sysctl --system
+
+- name: Load audit rules
+  ansible.builtin.command: augenrules --load
+
+- name: Restart journald
+  ansible.builtin.service:
+    name: systemd-journald
+    state: restarted

@@ -1,0 +1,60 @@
+---
+- name: Install the log and audit services
+  ansible.builtin.dnf:
+    name:
+      - audit
+      - rsyslog
+    state: present
+
+- name: Keep the log and audit services running
+  ansible.builtin.service:
+    name: "{{ item }}"
+    state: started
+    enabled: true
+  loop:
+    - auditd
+    - rsyslog
+
+- name: Record who does what on the server
+  ansible.builtin.copy:
+    src: audit.rules
+    dest: /etc/audit/rules.d/50-baseline.rules
+    owner: root
+    group: root
+    mode: "0600"
+  notify: Load audit rules
+
+- name: Create the folder for the journal settings
+  ansible.builtin.file:
+    path: /etc/systemd/journald.conf.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Keep the journal on disk
+  ansible.builtin.copy:
+    dest: /etc/systemd/journald.conf.d/90-baseline.conf
+    content: |
+      # Managed by Ansible. Manual changes will be overwritten.
+      [Journal]
+      Storage=persistent
+      SystemMaxUse=500M
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart journald
+
+- name: Let only root read the scheduled jobs
+  ansible.builtin.file:
+    path: "{{ item }}"
+    owner: root
+    group: root
+    mode: go-rwx
+  loop:
+    - /etc/crontab
+    - /etc/cron.d
+    - /etc/cron.hourly
+    - /etc/cron.daily
+    - /etc/cron.weekly
+    - /etc/cron.monthly

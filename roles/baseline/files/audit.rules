@@ -1,0 +1,35 @@
+# Managed by Ansible. Manual changes will be overwritten.
+
+# Every command that a person runs as root
+-a always,exit -F arch=b64 -S execve -F euid=0 -F auid>=1000 -F auid!=unset -k root_commands
+-a always,exit -F arch=b32 -S execve -F euid=0 -F auid>=1000 -F auid!=unset -k root_commands
+
+# Who can log in
+-w /etc/passwd -p wa -k identity
+-w /etc/shadow -p wa -k identity
+-w /etc/group -p wa -k identity
+-w /etc/gshadow -p wa -k identity
+-w /etc/security/opasswd -p wa -k identity
+
+# Who can become root and how people connect
+-w /etc/sudoers -p wa -k access_config
+-w /etc/sudoers.d/ -p wa -k access_config
+-w /etc/ssh/sshd_config -p wa -k access_config
+-w /etc/ssh/sshd_config.d/ -p wa -k access_config
+-w /etc/pam.d/ -p wa -k access_config
+
+# Failed logins and lockouts
+-w /var/log/lastlog -p wa -k logins
+-w /var/run/faillock/ -p wa -k logins
+
+# Clock changes, because they break the order of events in the logs
+-a always,exit -F arch=b64 -S adjtimex,settimeofday,clock_settime -k time_change
+-a always,exit -F arch=b32 -S adjtimex,settimeofday,clock_settime64 -k time_change
+-w /etc/localtime -p wa -k time_change
+
+# Kernel modules
+-a always,exit -F arch=b64 -S init_module,finit_module,delete_module -F auid>=1000 -F auid!=unset -k modules
+
+# Security settings, including the audit itself
+-w /etc/selinux/ -p wa -k security_config
+-w /etc/audit/ -p wa -k security_config
