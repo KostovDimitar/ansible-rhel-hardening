@@ -27,6 +27,26 @@
         group: root
         mode: "0644"
 
+    - name: Deploy the certificate
+      ansible.builtin.copy:
+        src: lab.crt
+        dest: /etc/pki/tls/certs/lab.crt
+        owner: root
+        group: root
+        mode: "0644"
+      notify: Reload nginx
+
+    - name: Deploy the private key from the vault
+      ansible.builtin.copy:
+        src: lab.key.vault
+        dest: /etc/pki/tls/private/lab.key
+        owner: root
+        group: root
+        mode: "0600"
+      no_log: true
+      diff: false
+      notify: Reload nginx
+
     - name: Deploy the nginx configuration
       ansible.builtin.template:
         src: lab.conf.j2
@@ -35,6 +55,10 @@
         group: root
         mode: "0644"
       notify: Reload nginx
+
+    - name: Test the configuration before nginx loads it
+      ansible.builtin.command: nginx -t
+      changed_when: false
 
     - name: Start services now and at boot
       ansible.builtin.service:
@@ -45,12 +69,15 @@
         - chronyd
         - nginx
 
-    - name: Allow HTTP through firewalld
+    - name: Allow HTTP and HTTPS through firewalld
       ansible.posix.firewalld:
-        service: http
+        service: "{{ item }}"
         state: enabled
         permanent: true
         immediate: true
+      loop:
+        - http
+        - https
 
   handlers:
     - name: Reload nginx

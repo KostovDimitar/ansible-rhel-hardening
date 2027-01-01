@@ -6,4 +6,5 @@ patching_services:
   - auditd
   - chronyd
   - nginx
-patching_url: "http://{{ inventory_hostname }}/"
+patching_url: "https://{{ inventory_hostname }}/"
+patching_ca: "{{ playbook_dir }}/files/lab.crt"

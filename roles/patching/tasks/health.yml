@@ -12,6 +12,7 @@
 - name: Check that the site answers
   ansible.builtin.uri:
     url: "{{ patching_url }}"
+    ca_path: "{{ patching_ca }}"
   register: patching_site
   until: patching_site.status == 200
   retries: 10
