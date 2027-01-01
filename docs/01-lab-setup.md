@@ -19,8 +19,8 @@ Three virtual machines on a single computer. Ansible on `ctrl` manages `node1` a
 | Machine | IP on `enp0s8` | Role | RAM / CPU / disk |
 |---|---|---|---|
 | `ctrl` | 192.168.56.10 | Ansible control node | 2 GB / 2 / 20 GB |
-| `node1` | 192.168.56.11 | managed node | 2 GB / 2 / 20 GB |
-| `node2` | 192.168.56.12 | managed node | 2 GB / 2 / 20 GB |
+| `node1` | 192.168.56.11 | managed node | 2 GB / 1 / 20 GB |
+| `node2` | 192.168.56.12 | managed node | 2 GB / 1 / 20 GB |
 
 **Why two network adapters:** NAT gives internet access for packages, but it is separate for each machine, so the machines cannot see each other through it. Host-only is a shared network with static addresses that carries SSH and Ansible traffic. A dedicated management network in production follows the same logic.
 
@@ -90,7 +90,7 @@ sudo dnf install -y tar
 
 ## 4. Cloning to `node1` and `node2`
 
-With `ctrl` powered off: right-click → Clone..., Full Clone, Generate new MAC addresses for all network adapters.
+With `ctrl` powered off: right-click → Clone..., Full Clone, Generate new MAC addresses for all network adapters. Each clone gets 1 CPU: Settings → System → Processor → Number of CPUs.
 
 A clone boots with the name and address of `ctrl`. For this reason `ctrl` stays off, the clones are started one at a time, and each one is configured over `ssh ansible@192.168.56.10`.
 
@@ -210,5 +210,5 @@ Then for each machine: Snapshots tab → Take... → name `clean`.
 | What | Why |
 |---|---|
 | `dnf update` has not been run on the nodes | So that the `patching` role has something to update |
-| sudo uses `NOPASSWD` | Temporary. CIS recommends that sudo asks for a password, so the password will be stored in Ansible Vault |
+| sudo uses `NOPASSWD` | Needed only until the first run. The `baseline` role then sets a new password and sudo starts to ask for it, see [Ansible Vault and HTTPS](07-vault-and-https.md) |
 | SSH, firewall and password settings are the defaults | So that Lynis can show the difference before and after hardening |

@@ -1,21 +1,22 @@
 # Lynis audit: before and after
 
-`audit.yml` measures the servers with Lynis, an open source security scanner. The role `baseline` raised the score from **67 to 84** on both servers.
+`audit.yml` measures the servers with Lynis, an open source security scanner. The project raised the score from **67 to 86** on both servers.
 
 ## 1. Result
 
-| Server | Before | After |
+| Stage | node1 | node2 |
 |---|---|---|
-| node1 | 67 | 84 |
-| node2 | 67 | 84 |
+| Clean server with nginx | 67 | 67 |
+| After the `baseline` role | 84 | 84 |
+| After Ansible Vault, HTTPS and file permissions | 86 | 86 |
 
 The score is a way to compare one server with itself over time. It does not prove that a server is secure or that it meets PCI DSS.
 
 ## 2. Running it
 
 ```
-ansible-playbook audit.yml                         # before the role
-ansible-playbook audit.yml -e audit_label=after    # after it
+ansible-playbook audit.yml                         # before the changes
+ansible-playbook audit.yml -e audit_label=after    # after them
 grep hardening_index reports/*.dat
 ```
 
@@ -36,8 +37,6 @@ The audit takes a minute or two without any output.
 
 | Recommendation | Decision |
 |---|---|
-| HTTPS for nginx (HTTP-6710), password hashing rounds (AUTH-9229) | Next, together with Ansible Vault, because both need a secret |
-| File and compiler permissions (FILE-7524, HRDN-7222) | Next, in the same change |
 | Separate partitions for `/home`, `/tmp` and `/var` (FILE-6310) | Decided when a server is installed. In production this belongs in the installation template |
 | External log server (LOGG-2154) | Needs one more machine. Production needs it: PCI DSS 10.3.3 asks for a copy of the audit logs on a central server, and 10.5.1 for 12 months of history |
 | Malware scanner (HRDN-7230) | PCI DSS 5.2.1 asks for one unless the system is evaluated as not at risk. A company uses one central solution for all servers |

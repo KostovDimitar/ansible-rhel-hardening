@@ -21,7 +21,7 @@ roles/patching/
 | Health check before | A server that is already broken is not touched |
 | The update runs in the background (`async`) | It runs on the server itself, so a lost connection to `ctrl` cannot stop it halfway |
 | `needs-restarting -r` | Reboots only after updates that need it, such as a new kernel or glibc |
-| Health check after | The services and the page must answer before the next server starts |
+| Health check after | The services must run and the page must answer over HTTPS before the next server starts. An expired or wrong certificate also counts as a failure |
 
 **Why the run stops at the first failure:** with `serial: 1` a failed server ends the playbook, so a bad update reaches one server and not all of them.
 
@@ -48,7 +48,7 @@ ansible-playbook patching.yml -e patching_security_only=true
 Watching the site from a second terminal:
 
 ```
-while true; do echo "$(date +%T)  node1: $(curl -s -o /dev/null -m 1 -w '%{http_code}' http://node1)  node2: $(curl -s -o /dev/null -m 1 -w '%{http_code}' http://node2)"; sleep 2; done
+while true; do echo "$(date +%T)  node1: $(curl -s --cacert files/lab.crt -o /dev/null -m 1 -w '%{http_code}' https://node1)  node2: $(curl -s --cacert files/lab.crt -o /dev/null -m 1 -w '%{http_code}' https://node2)"; sleep 2; done
 ```
 
 A server shows `000` while it reboots and then returns to `200`.

@@ -1,6 +1,6 @@
 # Baseline role: hardening Rocky Linux 9
 
-The role `baseline` brings every server to the same security settings. The topics come from the CIS Benchmark for Rocky Linux 9 and from the first Lynis audit. It is not a full CIS implementation.
+The role `baseline` brings every server to the same security settings. The topics come from the CIS Benchmark for Rocky Linux 9 and from the Lynis audits. It is not a full CIS implementation.
 
 ## 1. Files
 
@@ -9,11 +9,13 @@ baseline.yml                   applies the role to the group web
 roles/baseline/
 ├── defaults/main.yml          every value that can be changed
 ├── tasks/
-│   ├── main.yml               includes the four parts, each with its own tag
+│   ├── main.yml               includes the six parts, each with its own tag
 │   ├── ssh.yml
 │   ├── accounts.yml
 │   ├── system.yml
-│   └── logging.yml
+│   ├── logging.yml
+│   ├── sudo.yml
+│   └── permissions.yml
 ├── handlers/main.yml          reload or load a setting only when it has changed
 ├── templates/sshd.conf.j2     the SSH configuration
 └── files/audit.rules          the audit rules
@@ -58,7 +60,7 @@ roles/baseline/
 | Kernel parameters: no routing, no ICMP redirects, hidden kernel addresses | The server accepts and shows only what it needs to |
 | `kernel.panic = 10` | After a kernel crash the server reboots by itself in 10 seconds instead of hanging |
 | SELinux stays in enforcing | A compromised service is limited to its own files |
-| firewalld: HTTP for everyone, SSH only from `ctrl` | Everything else is rejected |
+| firewalld: SSH only from `ctrl` | The only other open ports are HTTP and HTTPS, which `web.yml` allows |
 | No core dumps | They can contain passwords or card data from memory |
 
 **Why the sysctl file is called `90-baseline.conf`:** here the last value wins, the opposite of sshd, so it must be read after the others.
@@ -69,10 +71,23 @@ roles/baseline/
 |---|---|
 | Audit rule for every command that a person runs as root | PCI DSS 10.2.1.2. The record keeps the name of the person even after `sudo` |
 | Audit rules for users, sudo, SSH, the clock, kernel modules and the audit itself | An attacker changes these to stay on a server or to hide |
-| `Storage=persistent` for journald | The journal survives a reboot. By default it is only in memory |
-| Only root can read the scheduled jobs | They run as root |
+| The journal is kept on disk, up to 500 MB | It survives a reboot and a crash. By default it is only in memory |
+| `chronyd` keeps the clocks the same | Logs from different servers can only be compared when their clocks agree. PCI DSS 10.6 requires it |
 
-## 6. Running it
+**Why `journalctl --flush`:** journald starts in memory and moves to disk only when it is told to. That happens by itself at boot, so without this step the setting would work only after the next reboot.
+
+## 6. Passwords, sudo and permissions
+
+| Setting | Why |
+|---|---|
+| sudo asks for a password | A stolen SSH key alone is not enough to become root. The password is in Ansible Vault, see [Ansible Vault and HTTPS](07-vault-and-https.md) |
+| Only root can read the cron, SSH and boot configuration | They show how the server is protected |
+| Only root can create scheduled jobs | Jobs run without a person, so they are a good place to hide |
+| Only root can run the compilers | Someone who breaks in as a normal user cannot build an exploit on the server |
+
+**Why the role runs again after every update:** a package can bring back its own permissions, and the role corrects them.
+
+## 7. Running it
 
 ```
 ansible-playbook baseline.yml --check --diff --limit node2
@@ -82,30 +97,32 @@ ansible-playbook baseline.yml
 
 **Why one server first:** a mistake in SSH or the firewall locks out one machine, not all of them.
 
-## 7. Checking the result
+## 8. Checking the result
 
 | Command | Expected |
 |---|---|
 | `ansible web -a getenforce` | `Enforcing` |
-| `ansible web -b -a "firewall-cmd --list-all"` | only `http` and the SSH rule for 192.168.56.10 |
+| `ansible web -b -a "firewall-cmd --list-all"` | only `http`, `https` and the SSH rule for 192.168.56.10 |
 | `ansible web -b -a "sysctl kernel.panic kernel.kptr_restrict"` | `10` and `2` |
 | `ansible web -b -m shell -a "auditctl -l \| wc -l"` | `20` |
+| `ansible web -b -a "journalctl --list-boots"` | one line for every boot since the role was applied |
 | `ssh root@node1` | `Permission denied` |
+| `ssh node1 sudo -n whoami` | `sudo: a password is required` |
 
 Who changed the list of users:
 
 ```
-ssh node1 sudo ausearch --input-logs -k identity --format text | tail -3
+ansible node1 -b -m shell -a "ausearch --input-logs -k identity --format text | tail -3"
 ```
 
 **Why `changed=0` is not enough:** it proves that the files are in place, not that the services have loaded them. Handlers run last. If a run stops halfway, the new file is on disk but not active, and the next run does not call the handler again.
 
-## 8. Rebuilding a server
+## 9. Rebuilding a server
 
-A new or broken server gets the same state with one command:
+`site.yml` runs the baseline and then the web server, so a new or broken server gets the same state with one command:
 
 ```
-ansible-playbook web.yml baseline.yml --limit node1
+ansible-playbook site.yml --limit node1
 ```
 
-From a clean Rocky Linux 9 it took 1 minute and 4 seconds.
+From a clean Rocky Linux 9 it takes about a minute.
