@@ -80,6 +80,7 @@ The secrets in this repository are encrypted with Ansible Vault and their passwo
 
 | Page | About |
 |---|---|
+| [Project map](docs/00-project-map.md) | Which file uses which |
 | [1. Lab setup](docs/01-lab-setup.md) | The virtual machines, the network, SSH keys |
 | [2. Ansible basics](docs/02-ansible-basics.md) | Inventory, configuration, first commands, GitHub |
 | [3. Web servers](docs/03-first-playbook.md) | nginx over HTTPS, idempotency, handlers |
