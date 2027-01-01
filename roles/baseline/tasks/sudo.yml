@@ -1,0 +1,21 @@
+---
+- name: Set the passwords that are stored in the vault
+  ansible.builtin.user:
+    name: "{{ item.key }}"
+    password: "{{ item.value | password_hash('sha512', baseline_password_salt, rounds=65536) }}"
+  loop: "{{ baseline_user_passwords | default({}) | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+  no_log: true
+
+- name: Ask for a password on every sudo
+  ansible.builtin.copy:
+    dest: /etc/sudoers.d/ansible
+    content: |
+      # Managed by Ansible. Manual changes will be overwritten.
+      ansible ALL=(ALL) ALL
+    owner: root
+    group: root
+    mode: "0440"
+    validate: /usr/sbin/visudo -cf %s
+  when: "'ansible' in baseline_user_passwords | default({})"

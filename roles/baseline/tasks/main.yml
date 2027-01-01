@@ -14,3 +14,7 @@
 - name: Logs and audit
   ansible.builtin.import_tasks: logging.yml
   tags: logging
+
+- name: Passwords and sudo
+  ansible.builtin.import_tasks: sudo.yml
+  tags: sudo
