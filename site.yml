@@ -1,0 +1,6 @@
+---
+- name: Security baseline
+  ansible.builtin.import_playbook: baseline.yml
+
+- name: Web servers
+  ansible.builtin.import_playbook: web.yml

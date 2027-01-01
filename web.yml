@@ -4,10 +4,9 @@
   become: true
 
   tasks:
-    - name: Install chrony and nginx
+    - name: Install nginx
       ansible.builtin.dnf:
         name:
-          - chrony
           - nginx
         state: present
 
@@ -60,13 +59,12 @@
       ansible.builtin.command: nginx -t
       changed_when: false
 
-    - name: Start services now and at boot
+    - name: Start nginx now and at boot
       ansible.builtin.service:
         name: "{{ item }}"
         state: started
         enabled: true
       loop:
-        - chronyd
         - nginx
 
     - name: Allow HTTP and HTTPS through firewalld
