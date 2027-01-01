@@ -57,17 +57,3 @@
   ansible.builtin.command:
     cmd: journalctl --flush
     creates: "/var/log/journal/{{ ansible_machine_id }}/system.journal"
-
-- name: Let only root read the scheduled jobs
-  ansible.builtin.file:
-    path: "{{ item }}"
-    owner: root
-    group: root
-    mode: go-rwx
-  loop:
-    - /etc/crontab
-    - /etc/cron.d
-    - /etc/cron.hourly
-    - /etc/cron.daily
-    - /etc/cron.weekly
-    - /etc/cron.monthly

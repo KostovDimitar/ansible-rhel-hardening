@@ -18,3 +18,7 @@
 - name: Passwords and sudo
   ansible.builtin.import_tasks: sudo.yml
   tags: sudo
+
+- name: File permissions
+  ansible.builtin.import_tasks: permissions.yml
+  tags: permissions
